@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>奶茶打卡</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #fdf6f0; color: #4a3b32; padding: 16px;
+    max-width: 480px; margin: 0 auto;
+  }
+  h1 { font-size: 20px; text-align: center; margin: 8px 0 16px; }
+  .stats {
+    display: flex; gap: 10px; margin-bottom: 16px;
+  }
+  .stat-card {
+    flex: 1; background: #fff; border-radius: 14px; padding: 12px 8px;
+    text-align: center; box-shadow: 0 2px 8px rgba(180,140,110,.12);
+  }
+  .stat-num { font-size: 24px; font-weight: 700; color: #c97b4a; }
+  .stat-label { font-size: 12px; color: #9b8878; margin-top: 4px; }
+  .month-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; padding: 0 4px;
+  }
+  .month-nav button {
+    border: none; background: #fff; border-radius: 10px; width: 36px; height: 36px;
+    font-size: 18px; color: #c97b4a; box-shadow: 0 2px 6px rgba(180,140,110,.15);
+  }
+  .month-title { font-size: 16px; font-weight: 600; }
+  .weekdays, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .weekdays div { text-align: center; font-size: 12px; color: #b0a094; padding-bottom: 4px; }
+  .day {
+    aspect-ratio: 1; border-radius: 12px; background: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 14px; color: #6b5a4d; position: relative;
+    box-shadow: 0 1px 4px rgba(180,140,110,.1); transition: transform .1s;
+    user-select: none;
+  }
+  .day:active { transform: scale(.94); }
+  .day.empty { background: transparent; box-shadow: none; }
+  .day.today { outline: 2px solid #e8a87c; }
+  .day.lit { background: linear-gradient(135deg, #f7c59f, #e89b6a); color: #fff; font-weight: 700; }
+  .day .cup { font-size: 11px; margin-top: 1px; }
+  .day.future { opacity: .35; pointer-events: none; }
+  .footer { text-align: center; font-size: 12px; color: #b0a094; margin-top: 24px; line-height: 1.6; }
+  /* 弹窗 */
+  .mask {
+    display: none; position: fixed; inset: 0; background: rgba(60,40,30,.35);
+    align-items: center; justify-content: center; z-index: 10;
+  }
+  .mask.show { display: flex; }
+  .dialog {
+    background: #fff; border-radius: 18px; padding: 20px; width: 260px; text-align: center;
+    box-shadow: 0 8px 30px rgba(80,50,30,.2);
+  }
+  .dialog h3 { margin: 0 0 4px; font-size: 16px; }
+  .dialog .sub { font-size: 12px; color: #9b8878; margin-bottom: 14px; }
+  .counter { display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 16px; }
+  .counter button {
+    width: 44px; height: 44px; border-radius: 50%; border: none; font-size: 22px;
+    background: #fdf0e6; color: #c97b4a; font-weight: 700;
+  }
+  .counter .num { font-size: 28px; font-weight: 700; min-width: 40px; color: #c97b4a; }
+  .dialog .ok {
+    width: 100%; padding: 12px; border: none; border-radius: 12px;
+    background: #c97b4a; color: #fff; font-size: 15px; font-weight: 600;
+  }
+  .dialog .cancel {
+    width: 100%; padding: 10px; border: none; border-radius: 12px;
+    background: transparent; color: #9b8878; font-size: 13px; margin-top: 6px;
+  }
+</style>
+</head>
+<body>
+
+<h1>🧋 奶茶打卡</h1>
+
+<div class="stats">
+  <div class="stat-card"><div class="stat-num" id="statTotal">0</div><div class="stat-label">本月杯数</div></div>
+  <div class="stat-card"><div class="stat-num" id="statDays">0</div><div class="stat-label">点亮天数</div></div>
+  <div class="stat-card"><div class="stat-num" id="statStreak">0</div><div class="stat-label">最长连喝</div></div>
+</div>
+
+<div class="month-nav">
+  <button id="prevMonth">‹</button>
+  <div class="month-title" id="monthTitle"></div>
+  <button id="nextMonth">›</button>
+</div>
+
+<div class="weekdays">
+  <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+</div>
+<div class="grid" id="grid"></div>
+
+<div class="footer">点某天 → 记杯数 · 数据存在本机浏览器<br>记得把页面「添加到主屏幕」</div>
+
+<div class="mask" id="mask">
+  <div class="dialog">
+    <h3 id="dlgTitle">记录</h3>
+    <div class="sub">今天喝了几杯？</div>
+    <div class="counter">
+      <button id="minus">−</button>
+      <div class="num" id="dlgNum">0</div>
+      <button id="plus">+</button>
+    </div>
+    <button class="ok" id="okBtn">保存</button>
+    <button class="cancel" id="cancelBtn">取消</button>
+  </div>
+</div>
+
+<script>
+const KEY = 'milkTeaRecords';
+let records = JSON.parse(localStorage.getItem(KEY) || '{}');
+let viewYear, viewMonth; // 当前查看的年月
+const today = new Date();
+let selectedDate = null;  // 弹窗中正在编辑的日期
+let dlgValue = 0;
+
+function pad(n){ return String(n).padStart(2,'0'); }
+function dateKey(y,m,d){ return `${y}-${pad(m)}-${pad(d)}`; }
+function save(){ localStorage.setItem(KEY, JSON.stringify(records)); }
+
+function initView(){
+  viewYear = today.getFullYear();
+  viewMonth = today.getMonth() + 1;
+}
+
+function render(){
+  document.getElementById('monthTitle').textContent = `${viewYear} 年 ${viewMonth} 月`;
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+
+  // 当月第一天是星期几（周一为0）
+  const first = new Date(viewYear, viewMonth - 1, 1);
+  let startWeek = (first.getDay() + 6) % 7;
+  const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+
+  for (let i = 0; i < startWeek; i++){
+    const d = document.createElement('div');
+    d.className = 'day empty';
+    grid.appendChild(d);
+  }
+
+  const todayKey = dateKey(today.getFullYear(), today.getMonth()+1, today.getDate());
+
+  for (let d = 1; d <= daysInMonth; d++){
+    const key = dateKey(viewYear, viewMonth, d);
+    const el = document.createElement('div');
+    el.className = 'day';
+    const cups = records[key] || 0;
+    if (cups > 0){ el.classList.add('lit'); }
+    if (key === todayKey){ el.classList.add('today'); }
+    // 未来日期不可点
+    const cellDate = new Date(viewYear, viewMonth - 1, d);
+    if (cellDate > today && key !== todayKey) el.classList.add('future');
+
+    el.innerHTML = `<span>${d}</span>${cups > 0 ? `<span class="cup">${cups}杯</span>` : ''}`;
+    el.onclick = () => openDialog(key, d);
+    grid.appendChild(el);
+  }
+
+  renderStats();
+}
+
+function renderStats(){
+  const prefix = `${viewYear}-${pad(viewMonth)}`;
+  let total = 0, days = 0;
+  const dayNums = [];
+  for (const [k, v] of Object.entries(records)){
+    if (k.startsWith(prefix) && v > 0){
+      total += v; days++;
+      dayNums.push(parseInt(k.slice(8), 10));
+    }
+  }
+  dayNums.sort((a,b)=>a-b);
+  let best = 0, cur = 0, prev = null;
+  for (const n of dayNums){
+    if (prev !== null && n === prev + 1) cur++; else cur = 1;
+    best = Math.max(best, cur);
+    prev = n;
+  }
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statDays').textContent = days;
+  document.getElementById('statStreak').textContent = best;
+}
+
+function openDialog(key, day){
+  selectedDate = key;
+  dlgValue = records[key] || 0;
+  document.getElementById('dlgTitle').textContent = `${viewMonth} 月 ${day} 日`;
+  document.getElementById('dlgNum').textContent = dlgValue;
+  document.getElementById('mask').classList.add('show');
+}
+
+function closeDialog(){ document.getElementById('mask').classList.remove('show'); }
+
+document.getElementById('plus').onclick = () => {
+  dlgValue = Math.min(dlgValue + 1, 10);
+  document.getElementById('dlgNum').textContent = dlgValue;
+};
+document.getElementById('minus').onclick = () => {
+  dlgValue = Math.max(dlgValue - 1, 0);
+  document.getElementById('dlgNum').textContent = dlgValue;
+};
+document.getElementById('okBtn').onclick = () => {
+  if (dlgValue === 0) delete records[selectedDate];
+  else records[selectedDate] = dlgValue;
+  save(); closeDialog(); render();
+};
+document.getElementById('cancelBtn').onclick = closeDialog;
+document.getElementById('mask').onclick = (e) => { if (e.target.id === 'mask') closeDialog(); };
+
+document.getElementById('prevMonth').onclick = () => {
+  viewMonth--; if (viewMonth < 1){ viewMonth = 12; viewYear--; }
+  render();
+};
+document.getElementById('nextMonth').onclick = () => {
+  // 不允许翻到未来月份
+  const nowY = today.getFullYear(), nowM = today.getMonth() + 1;
+  if (viewYear > nowY || (viewYear === nowY && viewMonth >= nowM)) return;
+  viewMonth++; if (viewMonth > 12){ viewMonth = 1; viewYear++; }
+  render();
+};
+
+initView();
+render();
+</script>
+</body>
+</html>
